@@ -1,0 +1,21 @@
+part-1/.mcp.json
+  s_91243a7f90f6fe::t_d917d5dd491807 7
+README.md
+  s_91243a7f90f6fe::t_a491b8d2fb89a6 102
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "726acaacf08f6ba87d4e380cf012659a1d9872d1",
+  "prompts": {},
+  "sessions": {
+    "s_91243a7f90f6fe": {
+      "agent_id": {
+        "tool": "github-copilot",
+        "id": "af4147f7-e32e-4dde-802f-659d332d3729",
+        "model": "copilot/claude-opus-5.5"
+      },
+      "human_author": "Carlos Peiro Gonzalez <cpeirogo@emeal.nttdata.com>"
+    }
+  }
+}
