@@ -1,0 +1,19 @@
+README.md
+  s_91243a7f90f6fe::t_e060b146b2334d 53
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "d9892e4cca863e3596983576f659c9036eab3558",
+  "prompts": {},
+  "sessions": {
+    "s_91243a7f90f6fe": {
+      "agent_id": {
+        "tool": "github-copilot",
+        "id": "af4147f7-e32e-4dde-802f-659d332d3729",
+        "model": "unknown"
+      },
+      "human_author": "Carlos Peiro Gonzalez <cpeirogo@emeal.nttdata.com>"
+    }
+  }
+}
