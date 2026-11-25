@@ -1,0 +1,19 @@
+scripts/setup.sh
+  s_91243a7f90f6fe::t_dd15ab88a8d072 122,124,126
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "505ac517fc5c778a89761997e090e8e362376616",
+  "prompts": {},
+  "sessions": {
+    "s_91243a7f90f6fe": {
+      "agent_id": {
+        "tool": "github-copilot",
+        "id": "af4147f7-e32e-4dde-802f-659d332d3729",
+        "model": "unknown"
+      },
+      "human_author": "Carlos Peiro Gonzalez <cpeirogo@emeal.nttdata.com>"
+    }
+  }
+}
