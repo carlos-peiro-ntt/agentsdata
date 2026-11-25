@@ -1,0 +1,21 @@
+README.md
+  s_91243a7f90f6fe::t_b858586f641337 32,42-67,70,74,76,87-89,96,101-108
+docs/part-1/exercise-03-skills-mcp-instructions.md
+  s_91243a7f90f6fe::t_355aecd21af88b 14-15
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "3c2cc39c5761baebed13dae140a307822ff05925",
+  "prompts": {},
+  "sessions": {
+    "s_91243a7f90f6fe": {
+      "agent_id": {
+        "tool": "github-copilot",
+        "id": "af4147f7-e32e-4dde-802f-659d332d3729",
+        "model": "copilot/claude-opus-5.5"
+      },
+      "human_author": "Carlos Peiro Gonzalez <cpeirogo@emeal.nttdata.com>"
+    }
+  }
+}
