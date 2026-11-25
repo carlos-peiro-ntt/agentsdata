@@ -1,0 +1,23 @@
+.gitignore
+  s_91243a7f90f6fe::t_85b2b66c52dd88 1
+README.md
+  s_91243a7f90f6fe::t_e065deb9e91e33 49,73
+docs/part-1/setup.md
+  s_91243a7f90f6fe::t_3b7271c98338ab 25,62,70,74
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "e662ec716d1cbb165c68acb3878e63f10c516bb9",
+  "prompts": {},
+  "sessions": {
+    "s_91243a7f90f6fe": {
+      "agent_id": {
+        "tool": "github-copilot",
+        "id": "af4147f7-e32e-4dde-802f-659d332d3729",
+        "model": "copilot/claude-opus-5.5"
+      },
+      "human_author": "Carlos Peiro Gonzalez <cpeirogo@emeal.nttdata.com>"
+    }
+  }
+}
