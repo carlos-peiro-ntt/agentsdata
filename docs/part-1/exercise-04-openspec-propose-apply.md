@@ -154,7 +154,7 @@ Inspect the current dashboard and do not invent data or fields. Scope this
 change to the Total Sales card only.
 ```
 
-OpenSpec creates `openspec/changes/total-sales-mom-comparison/` with:
+OpenSpec creates `openspec/changes/<specification-name>/` with:
 
 - `proposal.md` — why this change is needed and what it affects;
 - `specs/<capability>/spec.md` — requirements and scenarios, written as `### Requirement:` / `#### Scenario:` blocks with WHEN/THEN;
@@ -187,7 +187,7 @@ In Copilot Chat:
 /openspec-apply-change <specification-name>
 ```
 
-The agent works through `openspec/changes/total-sales-mom-comparison/tasks.md`, checking off each task as it lands. Confirm it also:
+The agent works through `openspec/changes/<specification-name>/tasks.md`, checking off each task as it lands. Confirm it also:
 
 - follows `AGENTS.md` and `.github/instructions/dashboard.instructions.md` (Codex: `AGENTS.md` only);
 - implements only the tasks in the reviewed change, in the existing Total Sales card;
@@ -198,7 +198,7 @@ If a session is interrupted or runs out of context, re-run `/openspec-apply-chan
 
 ## Exercise result
 
-The result is a reviewed `openspec/changes/total-sales-mom-comparison/` folder with a correct `proposal.md`, a `specs/` with one requirement per behavior above (the percentage-change requirement may carry two scenarios), and a `tasks.md` that covers them and nothing more, fully checked off. The Total Sales card shows the four new values. Verification and evaluation begin in the next exercise.
+The result is a reviewed `openspec/changes/<specification-name>/` folder with a correct `proposal.md`, a `specs/` with one requirement per behavior above (the percentage-change requirement may carry two scenarios), and a `tasks.md` that covers them and nothing more, fully checked off. The Total Sales card shows the four new values. Verification and evaluation begin in the next exercise.
 
 ---
 
