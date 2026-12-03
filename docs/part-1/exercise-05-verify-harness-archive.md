@@ -72,7 +72,7 @@ Send:
 Create evals/eval.js using plain Node.js, no npm packages.
 
 Read:
-- openspec/changes/total-sales-mom-comparison/specs/;
+- openspec/changes/<specification-name>/specs/;
 - the implemented dashboard, {name}.html.
 
 Do not modify the change folder or the dashboard.
