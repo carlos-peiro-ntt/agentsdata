@@ -183,6 +183,18 @@ uvx --python 3.12 mcp-atlassian==0.24.8 --help
 
 If the command still fails, fully restart VS Code and rerun the setup script.
 
+#### Git clone fails with "Could not resolve proxy"
+
+If the setup fails with `[SKILLS_GIT_CLONE_FAILED]` and `Could not resolve proxy: <host>`, Git has a corporate proxy configured that is not reachable from your current network. Remove it, then rerun the script:
+
+```powershell
+git config --global --unset http.proxy
+git config --global --unset https.proxy
+powershell -ExecutionPolicy Bypass -File "$HOME\Downloads\setup.ps1"
+```
+
+If `git config` reports nothing to unset (exit code 5), the key was not set; this is harmless. If the error persists, check `git config --global --get-regexp proxy` and the `HTTP_PROXY`/`HTTPS_PROXY` environment variables.
+
 > [!WARNING]
 > **Stop here.** Your preparation is complete. Do not start the exercises in advance: they are done step by step during the live course, where the sample data is introduced and the tokens are shared.
 

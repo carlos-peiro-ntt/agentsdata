@@ -16,11 +16,11 @@ Implemented change (Exercise 4) → Verify (/openspec-verify-change) → Test
                                                       Archive
 ```
 
-The test is a single `evals/eval.js`, run with plain Node.js (already a prerequisite for this course) — no browser, no local server, no npm packages. Its checks are derived directly from the `#### Scenario:` blocks in `openspec/changes/total-sales-mom-comparison/specs/`, instead of a fixed, invented count.
+The test is a single `evals/eval.js`, run with plain Node.js (already a prerequisite for this course) — no browser, no local server, no npm packages. Its checks are derived directly from the `#### Scenario:` blocks in `openspec/changes/<specification-name>/specs/`, instead of a fixed, invented count.
 
 ## Part 1 — Translate the spec into checks
 
-Open `openspec/changes/total-sales-mom-comparison/specs/<capability>/spec.md` and list its scenarios — the test will observe exactly these, one EVAL per scenario. For this change, that's typically five, because the percentage-change requirement carries two scenarios (the normal calculation and the zero-previous edge case):
+Open `openspec/changes/<specification-name>/specs/<capability>/spec.md` and list its scenarios — the test will observe exactly these, one EVAL per scenario. For this change, that's typically five, because the percentage-change requirement carries two scenarios (the normal calculation and the zero-previous edge case):
 
 | Eval | Scenario | Check |
 | --- | --- | --- |
@@ -72,7 +72,7 @@ Send:
 Create evals/eval.js using plain Node.js, no npm packages.
 
 Read:
-- openspec/changes/total-sales-mom-comparison/specs/;
+- openspec/changes/<specification-name>/specs/;
 - the implemented dashboard, {name}.html.
 
 Do not modify the change folder or the dashboard.
@@ -146,7 +146,7 @@ Once the test is green and `tasks.md` is fully checked:
 Expect two confirmation gates before anything moves — `/openspec-archive-change` never archives silently:
 
 1. **Incomplete artifacts**: `design.md` reads `ready`, not `done` or `skipped` — this is the design artifact we deliberately left uncreated in Exercise 4. The agent warns about it and asks to continue; confirm, since nothing in this change needed a design decision.
-2. **Delta spec sync**: `openspec/specs/` is still empty, so the `total-sales-kpi` capability has no main spec yet. Since the delta only has `ADDED Requirements`, the agent offers **"Sync now (recommended)"** or **"Archive without syncing"**. Choose **Sync now** — this is what turns the four requirements into `openspec/specs/total-sales-kpi/spec.md`, the project's living specification. Skipping it would archive the change but leave `openspec/specs/` empty, losing the point of using OpenSpec over a disposable spec file.
+2. **Delta spec sync**: `openspec/specs/` is still empty, so the `<specification-name>` capability has no main spec yet. Since the delta only has `ADDED Requirements`, the agent offers **"Sync now (recommended)"** or **"Archive without syncing"**. Choose **Sync now** — this is what turns the four requirements into `openspec/specs/<specification-name>/spec.md`, the project's living specification. Skipping it would archive the change but leave `openspec/specs/` empty, losing the point of using OpenSpec over a disposable spec file.
 
 Once confirmed, this merges the requirements into `openspec/specs/` and moves the change folder into `openspec/changes/archive/` with today's date prefixed to its name. Nothing about the dashboard's self-contained architecture changes.
 
