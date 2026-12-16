@@ -1,0 +1,21 @@
+docs/part-2/exercise-01-weather-mcp.md
+  s_72f47f3f141ea9::t_21792643a029c3 7,12-13,23,39-49,52,69,71-73,76,78,80,85-90,104,110,112,114,116,118-123,126,128,130,132,150,153-154,173,175,182,186,189,193-194,196,200-202
+part-2/weather_server.py
+  s_72f47f3f141ea9::t_cb7843f6a53418 25-29,31-37,42-47,61
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "b1205d89f886cbcd82f481d612a7fef0d2ffdd45",
+  "prompts": {},
+  "sessions": {
+    "s_72f47f3f141ea9": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "ff2f9f50-649f-4e6f-930c-72974d587375",
+        "model": "unknown"
+      },
+      "human_author": "Carlos Peiro Gonzalez <cpeirogo@emeal.nttdata.com>"
+    }
+  }
+}
