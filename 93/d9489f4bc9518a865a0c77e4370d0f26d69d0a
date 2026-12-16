@@ -1,0 +1,19 @@
+part-2/weather_server.py
+  s_bc5eabd0d69a51::t_d0c1a89e8c32dc 10,28,41,45-55,68-70,80-140
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "93d9489f4bc9518a865a0c77e4370d0f26d69d0a",
+  "prompts": {},
+  "sessions": {
+    "s_bc5eabd0d69a51": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "e693c7a5-57dd-4374-a40e-1cc37b4f74d8",
+        "model": "unknown"
+      },
+      "human_author": "Carlos Peiro Gonzalez <cpeirogo@emeal.nttdata.com>"
+    }
+  }
+}
