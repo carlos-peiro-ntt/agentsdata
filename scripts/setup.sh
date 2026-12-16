@@ -3,7 +3,6 @@
 # Usage: bash setup.sh [--part 1|2] [--check] [--project-dir /path/to/folder]
 set -uo pipefail
 
-GUIDE_URL="https://github.com/carlos-peiro-ntt/agentsdata/blob/main/docs/part-1/setup.md"
 CHECK_ONLY=0
 PART=1
 PROJECT_DIR=""
@@ -27,6 +26,7 @@ case "$PART" in
   2) : "${PROJECT_DIR:=$HOME/agentsdata-workshop-part2}" ;;
   *) echo "--part must be 1 or 2" >&2; exit 2 ;;
 esac
+GUIDE_URL="https://github.com/carlos-peiro-ntt/agentsdata/blob/main/docs/part-$PART/setup.md"
 
 EXTENSIONS=(GitHub.copilot GitHub.copilot-chat)
 CODEX_EXTENSION=openai.chatgpt
