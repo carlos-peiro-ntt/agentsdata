@@ -1,0 +1,13 @@
+{
+	"mcpServers": {
+		"weather": {
+			"type": "stdio",
+			"command": "uv",
+			"args": ["run", "--frozen", "weather_server.py"],
+			"env": {
+				"UV_DEFAULT_INDEX": "https://pypi.org/simple"
+			},
+			"tools": ["*"]
+		}
+	}
+}

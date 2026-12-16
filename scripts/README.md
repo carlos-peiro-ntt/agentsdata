@@ -4,6 +4,8 @@ Internal notes for maintaining the setup scripts and the pinned tool versions. P
 
 ## How the setup works
 
+The scripts take `--part 1|2` (`-Part` on Windows). Part 1 is the default and uses `~/agentsdata-workshop`; Part 2 uses `~/agentsdata-workshop-part2`. Both install the same system prerequisites; they differ only in the manifests they download from the release and the checks they run. Part 2 manifests are published with a `part2-` prefix (`part2-package.json`, `part2-package-lock.json`, `part2-pyproject.toml`, `part2-uv.lock`) because the release has a single flat list of assets.
+
 Participants download `setup.sh` / `setup.ps1` from the GitHub release. Each script:
 
 1. installs missing system tools (VS Code, Node.js, Git, uv) without replacing existing ones;
@@ -19,7 +21,9 @@ Each release is immutable in practice: a script downloaded from `workshop-v1` al
 
 | What | Where it is pinned |
 | --- | --- |
-| OpenSpec, skills CLI | `scripts/workshop-package/package.json` + `package-lock.json` |
+| OpenSpec, skills CLI (Part 1) | `scripts/workshop-package/package.json` + `package-lock.json` |
+| MCP Inspector (Part 2) | `scripts/workshop-package-part2/package.json` + `package-lock.json`; `INSPECTOR_VERSION`/`$InspectorVersion` in both scripts. Inspector 2.14 and later require Node.js 22.23.4+, above the minimum below, so stay on 2.13.x unless the minimum is raised |
+| FastMCP, httpx, truststore (Part 2) | `scripts/workshop-package-part2/pyproject.toml` + `uv.lock`; copy both to `part-2/`; `FASTMCP_VERSION`/`$FastmcpVersion` in both scripts |
 | Minimum Node.js | `engines.node` in `package.json`; `MIN_NODE_MAJOR`/`MIN_NODE_MINOR` in `setup.sh`; `$MinNodeMajor`/`$MinNodeMinor` in `setup.ps1` |
 | Python, mcp-atlassian | `PYTHON_VERSION`/`MCP_ATLASSIAN_VERSION` in `setup.sh`; `$PythonVersion`/`$McpAtlassianVersion` in `setup.ps1`; also hard-coded in `docs/part-1/exercise-03-skills-mcp-instructions.md`, `docs/part-1/setup.md`, and `part-1/.mcp.json` |
 | Release that scripts download from | `WORKSHOP_RELEASE` in `setup.sh`; `$WorkshopRelease` in `setup.ps1` |
@@ -40,10 +44,19 @@ Node.js is a minimum, not an exact version. Keep it equal to the highest `engine
 
    ```bash
    cd scripts/workshop-package
-   npm install --package-lock-only
+   npm install --package-lock-only --registry=https://registry.npmjs.org/
    npm ci && npm exec -- openspec --version && npm ls --depth=0
    rm -rf node_modules
+   cd ../workshop-package-part2
+   npm install --package-lock-only --registry=https://registry.npmjs.org/
+   UV_DEFAULT_INDEX=https://pypi.org/simple uv lock --python 3.12
+   npm ci && npm exec -- mcp-inspector --version
+   uv sync --frozen --python 3.12
+   rm -rf node_modules .venv
+   cp pyproject.toml uv.lock ../../part-2/
    ```
+
+   Always pass the public registries: a corporate registry would end up in the lockfiles.
 
 4. If the Node.js minimum changed, update it in both scripts.
 5. If `mcp-atlassian` or Python changed, update every location listed in the table above.
@@ -57,6 +70,14 @@ Node.js is a minimum, not an exact version. Keep it equal to the highest `engine
      scripts/setup.sh scripts/setup.ps1 scripts/setup-secrets.sh scripts/setup-secrets.ps1 \
      scripts/workshop-package/package.json scripts/workshop-package/package-lock.json \
      resources.zip
+   ```
+
+   Then add the Part 2 manifests with their `part2-` prefix:
+
+   ```bash
+   mkdir -p /tmp/part2-assets
+   for f in package.json package-lock.json pyproject.toml uv.lock; do cp "scripts/workshop-package-part2/$f" "/tmp/part2-assets/part2-$f"; done
+   gh release upload workshop-v2 /tmp/part2-assets/part2-*
    ```
 
    Download `resources.zip` from the previous release first if you do not have it locally: `gh release download workshop-v1 -p resources.zip`.
@@ -114,6 +135,8 @@ Every check must be `OK`, except `openai.chatgpt`, which may be `WARN`. The fold
 ```powershell
 powershell -ExecutionPolicy Bypass -File setup.ps1 -ProjectDir "$env:TEMP\agentsdata-test"
 ```
+
+Test Part 2 the same way with `--part 2` (`-Part 2`). Its folder must contain `.venv`, `node_modules`, `pyproject.toml`, `uv.lock`, `package.json`, and `package-lock.json`, and the `fastmcp (.venv)` and `mcp-inspector (local)` checks must be `OK`.
 
 The `releases/latest/download/...` URLs can briefly serve a cached older asset after an upload; use the tag URL above to verify.
 

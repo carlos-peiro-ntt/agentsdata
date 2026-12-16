@@ -1,22 +1,32 @@
 #!/usr/bin/env bash
 # Workshop setup for macOS, Debian/Ubuntu Linux, and WSL.
-# Usage: bash setup.sh [--check]
+# Usage: bash setup.sh [--part 1|2] [--check] [--project-dir /path/to/folder]
 set -uo pipefail
 
 GUIDE_URL="https://github.com/carlos-peiro-ntt/agentsdata/blob/main/docs/part-1/setup.md"
 CHECK_ONLY=0
-PROJECT_DIR="$HOME/agentsdata-workshop"
+PART=1
+PROJECT_DIR=""
+USAGE="Usage: bash setup.sh [--part 1|2] [--check] [--project-dir /path/to/folder]"
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --check) CHECK_ONLY=1 ;;
+    --part)
+      [[ $# -ge 2 ]] || { echo "--part requires 1 or 2" >&2; exit 2; }
+      PART="$2"; shift ;;
     --project-dir)
       [[ $# -ge 2 ]] || { echo "--project-dir requires a path" >&2; exit 2; }
       PROJECT_DIR="$2"; shift ;;
-    -h|--help) echo "Usage: bash setup.sh [--check] [--project-dir /path/to/folder]"; exit 0 ;;
-    *) echo "Unknown option: $1" >&2; echo "Usage: bash setup.sh [--check] [--project-dir /path/to/folder]" >&2; exit 2 ;;
+    -h|--help) echo "$USAGE"; exit 0 ;;
+    *) echo "Unknown option: $1" >&2; echo "$USAGE" >&2; exit 2 ;;
   esac
   shift
 done
+case "$PART" in
+  1) : "${PROJECT_DIR:=$HOME/agentsdata-workshop}" ;;
+  2) : "${PROJECT_DIR:=$HOME/agentsdata-workshop-part2}" ;;
+  *) echo "--part must be 1 or 2" >&2; exit 2 ;;
+esac
 
 EXTENSIONS=(GitHub.copilot GitHub.copilot-chat)
 CODEX_EXTENSION=openai.chatgpt
@@ -24,8 +34,10 @@ MIN_NODE_MAJOR=22
 MIN_NODE_MINOR=20
 PYTHON_VERSION="3.12"
 MCP_ATLASSIAN_VERSION="0.24.8"
+FASTMCP_VERSION="4.2.9"
+INSPECTOR_VERSION="2.13.0"
 # Must match the release that publishes this script and the npm manifests.
-WORKSHOP_RELEASE="workshop-v1"
+WORKSHOP_RELEASE="workshop-v2"
 RELEASE_URL="https://github.com/carlos-peiro-ntt/agentsdata/releases/download/$WORKSHOP_RELEASE"
 
 info() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
@@ -166,12 +178,23 @@ check_node_version() {
 prepare_project() {
   mkdir -p "$PROJECT_DIR" || die "Cannot create project folder: $PROJECT_DIR"
   local file
-  info "Downloading pinned npm manifests ($WORKSHOP_RELEASE)"
-  for file in package.json package-lock.json; do
-    curl -fsSL "$RELEASE_URL/$file" -o "$PROJECT_DIR/$file" || die "Could not download $RELEASE_URL/$file"
-  done
-  info "Installing workshop dependencies in $PROJECT_DIR"
-  (cd "$PROJECT_DIR" && npm ci --registry=https://registry.npmjs.org/) || die "Workshop npm dependencies failed"
+  if [[ $PART -eq 1 ]]; then
+    info "Downloading pinned npm manifests ($WORKSHOP_RELEASE)"
+    for file in package.json package-lock.json; do
+      curl -fsSL "$RELEASE_URL/$file" -o "$PROJECT_DIR/$file" || die "Could not download $RELEASE_URL/$file"
+    done
+    info "Installing workshop dependencies in $PROJECT_DIR"
+    (cd "$PROJECT_DIR" && npm ci --registry=https://registry.npmjs.org/) || die "Workshop npm dependencies failed"
+  else
+    info "Downloading pinned Part 2 manifests ($WORKSHOP_RELEASE)"
+    for file in package.json package-lock.json pyproject.toml uv.lock; do
+      curl -fsSL "$RELEASE_URL/part2-$file" -o "$PROJECT_DIR/$file" || die "Could not download $RELEASE_URL/part2-$file"
+    done
+    info "Installing the MCP Inspector in $PROJECT_DIR"
+    (cd "$PROJECT_DIR" && npm ci --registry=https://registry.npmjs.org/) || die "Part 2 npm dependencies failed"
+    info "Creating the Python virtual environment in $PROJECT_DIR/.venv"
+    (cd "$PROJECT_DIR" && UV_DEFAULT_INDEX=https://pypi.org/simple uv sync --frozen --python "$PYTHON_VERSION") || die "Part 2 Python dependencies failed"
+  fi
 }
 
 check_extensions() {
@@ -216,14 +239,31 @@ verify() {
   else
     record FAIL "python $PYTHON_VERSION" "uv not available"
   fi
-  check_cmd mcp-atlassian uvx --python "$PYTHON_VERSION" "mcp-atlassian==$MCP_ATLASSIAN_VERSION" --help
-  if [[ -f "$PROJECT_DIR/package.json" ]]; then
-    local openspec_version
-    openspec_version="$(cd "$PROJECT_DIR" && npm exec -- openspec --version 2>/dev/null)" || openspec_version=""
-    if [[ -n "$openspec_version" ]]; then record OK "openspec (local)" "$openspec_version"; else record FAIL "openspec (local)" "not available"; fi
-    if [[ -x "$PROJECT_DIR/node_modules/.bin/skills" ]]; then record OK "skills (local)" "1.9.0"; else record FAIL "skills (local)" "not available"; fi
+  if [[ $PART -eq 1 ]]; then
+    check_cmd mcp-atlassian uvx --python "$PYTHON_VERSION" "mcp-atlassian==$MCP_ATLASSIAN_VERSION" --help
+    if [[ -f "$PROJECT_DIR/package.json" ]]; then
+      local openspec_version
+      openspec_version="$(cd "$PROJECT_DIR" && npm exec -- openspec --version 2>/dev/null)" || openspec_version=""
+      if [[ -n "$openspec_version" ]]; then record OK "openspec (local)" "$openspec_version"; else record FAIL "openspec (local)" "not available"; fi
+      if [[ -x "$PROJECT_DIR/node_modules/.bin/skills" ]]; then record OK "skills (local)" "1.9.0"; else record FAIL "skills (local)" "not available"; fi
+    else
+      record WARN "workshop dependencies" "run setup once to create $PROJECT_DIR"
+    fi
   else
-    record WARN "workshop dependencies" "run setup once to create $PROJECT_DIR"
+    if [[ -f "$PROJECT_DIR/pyproject.toml" && -d "$PROJECT_DIR/.venv" ]]; then
+      local fastmcp_version
+      fastmcp_version="$(cd "$PROJECT_DIR" && uv run --frozen --quiet python -c "import fastmcp, httpx, truststore; print(fastmcp.__version__)" 2>/dev/null)" || fastmcp_version=""
+      if [[ "$fastmcp_version" == "$FASTMCP_VERSION" ]]; then record OK "fastmcp (.venv)" "$fastmcp_version"; else record FAIL "fastmcp (.venv)" "not available or wrong version"; fi
+    else
+      record WARN "python environment" "run 'setup.sh --part 2' once to create $PROJECT_DIR/.venv"
+    fi
+    if [[ -f "$PROJECT_DIR/package.json" ]]; then
+      local inspector_version
+      inspector_version="$(cd "$PROJECT_DIR" && npm exec -- mcp-inspector --version 2>/dev/null)" || inspector_version=""
+      if [[ "$inspector_version" == "$INSPECTOR_VERSION" ]]; then record OK "mcp-inspector (local)" "$inspector_version"; else record FAIL "mcp-inspector (local)" "not available"; fi
+    else
+      record WARN "workshop dependencies" "run 'setup.sh --part 2' once to create $PROJECT_DIR"
+    fi
   fi
   check_extensions
 
@@ -231,13 +271,13 @@ verify() {
   printf '%s\n' "${RESULTS[@]}"
   echo
   if [[ $FAILED -ne 0 ]]; then
-    warn "Some checks failed. Fix them (see $GUIDE_URL) and run: bash setup.sh --check"
+    warn "Some checks failed. Fix them (see $GUIDE_URL) and run: bash setup.sh --part $PART --check"
     exit 1
   fi
   info "All checks passed. Restart your terminal if any tool was just installed."
 }
 
-info "Detected OS: $OS"
+info "Detected OS: $OS (workshop part $PART)"
 if [[ $CHECK_ONLY -eq 0 ]]; then
   if [[ "$OS" == macos ]]; then install_macos; else install_linux; fi
   load_uv_env
