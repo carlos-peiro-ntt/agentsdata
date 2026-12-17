@@ -1,10 +1,15 @@
 # Workshop setup for Windows (PowerShell).
-# Usage: powershell -ExecutionPolicy Bypass -File setup.ps1 [-Check]
+# Usage: powershell -ExecutionPolicy Bypass -File setup.ps1 [-Part 1|2] [-Check] [-ProjectDir <path>]
 [CmdletBinding()]
 param(
+    [ValidateSet('1', '2')][string]$Part = '1',
     [switch]$Check,
-    [string]$ProjectDir = "$HOME\agentsdata-workshop"
+    [string]$ProjectDir
 )
+
+if (-not $ProjectDir) {
+    $ProjectDir = if ($Part -eq '2') { "$HOME\agentsdata-workshop-part2" } else { "$HOME\agentsdata-workshop" }
+}
 
 $ErrorActionPreference = 'Continue'
 
@@ -14,8 +19,10 @@ $MinNodeMajor = 22
 $MinNodeMinor = 20
 $McpAtlassianVersion = '0.24.8'
 $PythonVersion = '3.12'
+$FastmcpVersion = '4.2.9'
+$InspectorVersion = '2.13.0'
 # Must match the release that publishes this script and the npm manifests.
-$WorkshopRelease = 'workshop-v1'
+$WorkshopRelease = 'workshop-v2'
 $ReleaseUrl = "https://github.com/carlos-peiro-ntt/agentsdata/releases/download/$WorkshopRelease"
 
 function Write-Info($msg) { Write-Host "==> $msg" -ForegroundColor Cyan }
@@ -118,19 +125,38 @@ function Test-Tool($name, $exe, [string[]]$arguments) {
     }
 }
 
+function Get-ReleaseFile($remoteName, $localName) {
+    try { Invoke-WebRequest -Uri "$ReleaseUrl/$remoteName" -OutFile (Join-Path $ProjectDir $localName) -UseBasicParsing }
+    catch { Write-Error "Could not download $ReleaseUrl/$remoteName"; exit 1 }
+}
+
 function Install-ProjectDependencies {
     New-Item -ItemType Directory -Force $ProjectDir | Out-Null
-    Write-Info "Downloading pinned npm manifests ($WorkshopRelease)"
-    foreach ($file in @('package.json', 'package-lock.json')) {
-        try { Invoke-WebRequest -Uri "$ReleaseUrl/$file" -OutFile (Join-Path $ProjectDir $file) -UseBasicParsing }
-        catch { Write-Error "Could not download $ReleaseUrl/$file"; exit 1 }
+    if ($Part -eq '1') {
+        Write-Info "Downloading pinned npm manifests ($WorkshopRelease)"
+        foreach ($file in @('package.json', 'package-lock.json')) { Get-ReleaseFile $file $file }
+        Write-Info "Installing workshop dependencies in $ProjectDir"
+        Push-Location $ProjectDir
+        npm.cmd ci --registry=https://registry.npmjs.org/
+        $code = $LASTEXITCODE
+        Pop-Location
+        if ($code -ne 0) { Write-Error 'Workshop npm dependencies failed'; exit 1 }
+    } else {
+        Write-Info "Downloading pinned Part 2 manifests ($WorkshopRelease)"
+        foreach ($file in @('package.json', 'package-lock.json', 'pyproject.toml', 'uv.lock')) { Get-ReleaseFile "part2-$file" $file }
+        Write-Info "Installing the MCP Inspector in $ProjectDir"
+        Push-Location $ProjectDir
+        npm.cmd ci --registry=https://registry.npmjs.org/
+        $npmCode = $LASTEXITCODE
+        if ($npmCode -ne 0) { Pop-Location; Write-Error 'Part 2 npm dependencies failed'; exit 1 }
+        Write-Info "Creating the Python virtual environment in $ProjectDir\.venv"
+        $env:UV_DEFAULT_INDEX = 'https://pypi.org/simple'
+        uv sync --frozen --python $PythonVersion
+        $uvCode = $LASTEXITCODE
+        Remove-Item Env:UV_DEFAULT_INDEX
+        Pop-Location
+        if ($uvCode -ne 0) { Write-Error 'Part 2 Python dependencies failed'; exit 1 }
     }
-    Write-Info "Installing workshop dependencies in $ProjectDir"
-    Push-Location $ProjectDir
-    npm.cmd ci --registry=https://registry.npmjs.org/
-    $code = $LASTEXITCODE
-    Pop-Location
-    if ($code -ne 0) { Write-Error 'Workshop npm dependencies failed'; exit 1 }
 }
 
 function Invoke-Verify {
@@ -162,28 +188,50 @@ function Invoke-Verify {
     } else {
         Add-Result 'FAIL' "python $PythonVersion" 'uv not available'
     }
-    if (Test-Cmd 'uvx') {
-        $mcpOutput = @(& uvx --python $PythonVersion "mcp-atlassian==$McpAtlassianVersion" --help 2>&1 | Out-String)
-        if ($LASTEXITCODE -eq 0) {
-            Add-Result 'OK' 'mcp-atlassian' 'installed and working'
-        } elseif ($mcpOutput -match 'Microsoft Visual C\+\+ 14\.0|PyYAML|pyyaml') {
-            Add-Result 'FAIL' 'mcp-atlassian' 'PyYAML/MSVC build failed; install C++ Build Tools and rerun setup'
+    if ($Part -eq '1') {
+        if (Test-Cmd 'uvx') {
+            $mcpOutput = @(& uvx --python $PythonVersion "mcp-atlassian==$McpAtlassianVersion" --help 2>&1 | Out-String)
+            if ($LASTEXITCODE -eq 0) {
+                Add-Result 'OK' 'mcp-atlassian' 'installed and working'
+            } elseif ($mcpOutput -match 'Microsoft Visual C\+\+ 14\.0|PyYAML|pyyaml') {
+                Add-Result 'FAIL' 'mcp-atlassian' 'PyYAML/MSVC build failed; install C++ Build Tools and rerun setup'
+            } else {
+                Add-Result 'FAIL' 'mcp-atlassian' 'uvx package check failed'
+            }
         } else {
-            Add-Result 'FAIL' 'mcp-atlassian' 'uvx package check failed'
+            Add-Result 'FAIL' 'mcp-atlassian' 'uvx not found'
+        }
+        if (Test-Path (Join-Path $ProjectDir 'package.json')) {
+            Push-Location $ProjectDir
+            $openspec = @(& npm.cmd exec -- openspec --version 2>$null)[0]
+            $openspecOk = $LASTEXITCODE -eq 0
+            Pop-Location
+            if ($openspecOk -and $openspec) { Add-Result 'OK' 'openspec (local)' $openspec } else { Add-Result 'FAIL' 'openspec (local)' 'not available' }
+            $skillsBin = Join-Path $ProjectDir 'node_modules\.bin\skills.cmd'
+            if (Test-Path $skillsBin) { Add-Result 'OK' 'skills (local)' '1.9.0' } else { Add-Result 'FAIL' 'skills (local)' 'not available' }
+        } else {
+            Add-Result 'WARN' 'workshop dependencies' "run setup once to create $ProjectDir"
         }
     } else {
-        Add-Result 'FAIL' 'mcp-atlassian' 'uvx not found'
-    }
-    if (Test-Path (Join-Path $ProjectDir 'package.json')) {
-        Push-Location $ProjectDir
-        $openspec = @(& npm.cmd exec -- openspec --version 2>$null)[0]
-        $openspecOk = $LASTEXITCODE -eq 0
-        Pop-Location
-        if ($openspecOk -and $openspec) { Add-Result 'OK' 'openspec (local)' $openspec } else { Add-Result 'FAIL' 'openspec (local)' 'not available' }
-        $skillsBin = Join-Path $ProjectDir 'node_modules\.bin\skills.cmd'
-        if (Test-Path $skillsBin) { Add-Result 'OK' 'skills (local)' '1.9.0' } else { Add-Result 'FAIL' 'skills (local)' 'not available' }
-    } else {
-        Add-Result 'WARN' 'workshop dependencies' "run setup once to create $ProjectDir"
+        $pyproject = Join-Path $ProjectDir 'pyproject.toml'
+        if ((Test-Path $pyproject) -and (Test-Path (Join-Path $ProjectDir '.venv'))) {
+            Push-Location $ProjectDir
+            $fastmcp = @(& uv run --frozen --quiet python -c "import fastmcp, httpx, truststore; print(fastmcp.__version__)" 2>$null)[0]
+            $fastmcpOk = $LASTEXITCODE -eq 0
+            Pop-Location
+            if ($fastmcpOk -and $fastmcp -eq $FastmcpVersion) { Add-Result 'OK' 'fastmcp (.venv)' $fastmcp } else { Add-Result 'FAIL' 'fastmcp (.venv)' 'not available or wrong version' }
+        } else {
+            Add-Result 'WARN' 'python environment' "run setup.ps1 -Part 2 once to create $ProjectDir\.venv"
+        }
+        if (Test-Path (Join-Path $ProjectDir 'package.json')) {
+            Push-Location $ProjectDir
+            $inspector = @(& npm.cmd exec -- mcp-inspector --version 2>$null)[0]
+            $inspectorOk = $LASTEXITCODE -eq 0
+            Pop-Location
+            if ($inspectorOk -and $inspector -eq $InspectorVersion) { Add-Result 'OK' 'mcp-inspector (local)' $inspector } else { Add-Result 'FAIL' 'mcp-inspector (local)' 'not available' }
+        } else {
+            Add-Result 'WARN' 'workshop dependencies' "run setup.ps1 -Part 2 once to create $ProjectDir"
+        }
     }
 
     if (Test-Cmd 'code') {
@@ -204,13 +252,13 @@ function Invoke-Verify {
     $Results | Format-Table -AutoSize | Out-String | Write-Host
 
     if ($Results.Status -contains 'FAIL') {
-        Write-Warn 'Some checks failed. Fix them (see https://github.com/carlos-peiro-ntt/agentsdata/blob/main/docs/part-1/setup.md) and run: powershell -ExecutionPolicy Bypass -File setup.ps1 -Check'
+        Write-Warn "Some checks failed. Fix them (see https://github.com/carlos-peiro-ntt/agentsdata/blob/main/docs/part-$Part/setup.md) and run: powershell -ExecutionPolicy Bypass -File setup.ps1 -Part $Part -Check"
         exit 1
     }
     Write-Info 'All checks passed. Restart your terminal if any tool was just installed.'
 }
 
-Write-Info 'Detected OS: windows'
+Write-Info "Detected OS: windows (workshop part $Part)"
 if (-not $Check) {
     Install-Tools
     Install-ProjectDependencies
