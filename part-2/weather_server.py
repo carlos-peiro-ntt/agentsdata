@@ -1,8 +1,9 @@
+import json
 import ssl
 
 import httpx
 import truststore
-from fastmcp import FastMCP
+from fastmcp import Context, FastMCP
 from fastmcp.exceptions import ToolError
 
 GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search"
@@ -136,6 +137,81 @@ def air_quality(city: str) -> dict:
         "pm10": current["pm10"],
         "pm2_5": current["pm2_5"],
     }
+
+
+@mcp.tool
+async def forecast_many(cities: list[str], days: int, ctx: Context) -> list[dict]:
+    """Return the daily forecast of several cities in one call, reporting progress after each city."""
+    if not cities:
+        raise ToolError("Provide at least one city.")
+    results = []
+    for index, city in enumerate(cities, start=1):
+        await ctx.info(f"Fetching forecast for {city} ({index}/{len(cities)})")
+        results.append(forecast(city, days))
+        await ctx.report_progress(index, len(cities))
+    return results
+
+
+@mcp.resource("weather://codes", mime_type="application/json")
+def weather_codes() -> dict:
+    """Table that translates the WMO weather codes into words."""
+    return {str(code): text for code, text in WEATHER_CODES.items()}
+
+
+@mcp.resource("weather://schema", mime_type="application/json")
+def output_schema() -> dict:
+    """Fields and units returned by each tool, to design a table before ingesting."""
+    location = {"city": "text", "latitude": "degrees", "longitude": "degrees"}
+    return {
+        "current_weather": {
+            **location,
+            "observed_at": "local ISO time",
+            "conditions": "text",
+            "temperature_c": "°C",
+            "feels_like_c": "°C",
+            "humidity_pct": "%",
+            "wind_kmh": "km/h",
+        },
+        "forecast": {
+            **location,
+            "days": {
+                "date": "YYYY-MM-DD",
+                "conditions": "text",
+                "temperature_max_c": "°C",
+                "temperature_min_c": "°C",
+                "precipitation_mm": "mm",
+            },
+        },
+        "air_quality": {**location, "observed_at": "local ISO time", "european_aqi": "index", "pm10": "µg/m³", "pm2_5": "µg/m³"},
+        "natural_keys": {"current_weather": "latitude, longitude, observed_at", "forecast": "latitude, longitude, date", "air_quality": "latitude, longitude, observed_at"},
+    }
+
+
+@mcp.resource("weather://city/{city}/profile", mime_type="application/json")
+def city_profile(city: str) -> str:
+    """Location data of a city: coordinates, country, and time zone."""
+    place = _find_city(city)
+    return json.dumps(
+        {
+            "city": _label(place),
+            "latitude": place["latitude"],
+            "longitude": place["longitude"],
+            "timezone": place.get("timezone"),
+            "population": place.get("population"),
+        }
+    )
+
+
+@mcp.prompt
+def ingest_report(cities: str, days: int = 7) -> str:
+    """Guide the agent to collect forecast and air quality for several cities into one table."""
+    return (
+        f"Using the weather MCP, collect the {days}-day forecast and the current air quality for: {cities}.\n"
+        "1. Read the weather://schema resource to know the fields, units, and natural keys.\n"
+        "2. Call forecast_many for the forecast and air_quality for each city.\n"
+        "3. Join both sources by latitude, longitude, and date, with one row per city and day.\n"
+        "4. Remove duplicates by the natural keys and report any city that failed."
+    )
 
 
 if __name__ == "__main__":
